@@ -10,6 +10,23 @@
 
 ## [未发布]
 
+## [0.7.0] - 2026-12-17
+
+### 修复与优化
+
+- 关闭壁纸后切换主题不会重新启用面板透明。调整壁纸亮度等参数时复用未变化的面板样式表。
+
+### 新增
+
+- **浮动面板背景**：新增窄窗口弹出的大纲、文档树等浮动面板的独立背景色、不透明度和模糊度设置，
+  默认主题色、90% 不透明、12px 背景模糊，不受面板透明强度和背景预设影响；固定面板仍使用原结构设置。
+- **输入提示菜单背景模糊**：新增独立的 0–40px 模糊度滑杆（默认 12px，0 为关闭），
+  模糊菜单后方画面、保持文字清晰；降低菜单不透明度即可看到毛玻璃效果，设置实时生效并持久保存。
+- **输入提示菜单背景**：在「界面背景」中新增输入 `/` 等触发的提示菜单背景色与不透明度设置，
+  默认跟随主题色、完全不透明；独立于面板透明强度和背景预设，旧配置升级时自动补齐，避免正文透过菜单影响阅读。
+
+## [0.6.0]
+
 ### 新增
 
 - **壁纸来源开关**：本地图库与网络 URL 两套配置各自保留，设置页「壁纸来源」一个开关即可切换；
@@ -146,5 +163,7 @@
 | `uiMode: "glass"` | `uiMode: "panels"`，并把 `uiStrength` 置为 1 |
 | `fit: "fill"` | `fit: "stretch"` |
 
-[未发布]: https://github.com/Halory-Ito/siyuan-plugin-wallpaper-engine-bg/compare/v0.5.0...HEAD
+[未发布]: https://github.com/Halory-Ito/siyuan-plugin-wallpaper-engine-bg/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Halory-Ito/siyuan-plugin-wallpaper-engine-bg/releases/tag/v0.7.0
+[0.6.0]: https://github.com/Halory-Ito/siyuan-plugin-wallpaper-engine-bg/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Halory-Ito/siyuan-plugin-wallpaper-engine-bg/releases/tag/v0.5.0

@@ -1,6 +1,6 @@
 {
   "name": "wallpaper-engine-bg",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "minAppVersion": "3.3.0",
   "backends": ["windows", "linux", "darwin", "docker"],
   "frontends": ["desktop", "desktop-window", "browser-desktop"],

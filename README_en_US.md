@@ -35,6 +35,15 @@ blend the SiYuan interface into the wallpaper.
   - 0% opacity = fully transparent (overrides the opaque theme background so the wallpaper shows), 100% = opaque
   - Color can follow the theme background (adapts to SiYuan dark / light mode) or be custom (a separate dark-mode color is available)
   - Presets: soft glass (theme color at 60%) / all transparent / all opaque; the preset in effect is highlighted, and **All transparent is the default** (wallpaper fully visible)
+- **Input suggestion menu background**
+  - Configure the menu triggered by `/` under Settings → UI background → Surface background colors → Input suggestions (/)
+  - Defaults to an opaque theme background to keep text beneath the menu from showing through; supports custom light / dark colors
+  - Input suggestion blur independently controls backdrop blur (0–40px, default 12px, 0 disables it) while keeping text sharp; lower menu opacity below 100% to see the frosted glass effect
+  - Applies in panel background mode; opacity is independent of panel strength and background presets, and existing settings receive the new default automatically
+- **Floating panel background (narrow windows)**
+  - Configure background colors, opacity and backdrop blur for floating outline, document tree and other dock panels under UI background → Surface background colors
+  - Defaults to 90% theme opacity and 12px blur; blur ranges from 0–40px (0 disables it) while text stays sharp
+  - Applies in panel background mode, independently of panel strength and presets; pinned panels return to their respective surface settings
 - **Code block background (one-click palette)**
   - Its own section in the settings page with a swatch palette: transparent / follow theme / dark / slate / black / light gray / cream / white
   - Custom light + dark colors and an opacity slider for fine tuning; picking a swatch while opacity is 0% raises it to 85% so the change is visible

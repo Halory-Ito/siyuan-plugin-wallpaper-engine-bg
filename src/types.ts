@@ -54,6 +54,8 @@ export type PanelSurface =
     | "code"
     | "sidebar"
     | "chrome"
+    | "hint"
+    | "floating"
     | "other";
 
 export interface PanelBg {
@@ -63,7 +65,7 @@ export interface PanelBg {
     color: string;
     /** 自定义颜色：深色模式（留空则与 color 相同） */
     colorDark: string;
-    /** 不透明度 0-1，0 = 完全透明 */
+    /** 不透明度 0-1，0 = 完全透明；hint / floating 独立生效，其余结构乘以 uiStrength */
     alpha: number;
 }
 
@@ -89,8 +91,12 @@ export interface CommonConfig {
     saturate: number;
     /* 界面透明 */
     uiMode: UIMode;
-    /** panels 模式：各结构不透明度的整体倍率；opacity 模式：整体透明强度 */
+    /** panels 模式：除输入提示菜单和浮动面板外各结构不透明度的整体倍率；opacity 模式：整体透明强度 */
     uiStrength: number;
+    /** 输入提示菜单的背景模糊半径（px，0-40；0 = 关闭），仅 panels 模式生效 */
+    hintBlur: number;
+    /** 浮动面板的背景模糊半径（px，0-40；0 = 关闭），仅 panels 模式生效 */
+    floatingBlur: number;
     panels: Record<PanelSurface, PanelBg>;
     /* 播放 */
     muted: boolean;

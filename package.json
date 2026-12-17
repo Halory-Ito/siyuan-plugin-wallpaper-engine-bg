@@ -1,6 +1,6 @@
 {
   "name": "wallpaper-engine-bg",
-  "version": "0.5.1",
+  "version": "0.7.0",
   "private": true,
   "description": "SiYuan plugin: images, videos or web pages from your own gallery or URL as the background, with adjustable mask brightness, background blur and panel transparency",
   "author": {

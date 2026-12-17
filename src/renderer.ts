@@ -32,7 +32,7 @@ export const SURFACE_SELECTORS: Record<PanelSurface, SurfaceSpec> = {
     },
     // 侧边栏（左/右/下停靠栏容器 + 图标栏）
     sidebar: {
-        paint: ".layout__dockl, .layout__dockr, .layout__dockb, #dockLeft, #dockRight, #dockBottom, .dock, .layout--win, .layout--float",
+        paint: ".layout__dockl, .layout__dockr, .layout__dockb, #dockLeft, #dockRight, #dockBottom, .dock, .layout--win",
         flatten: "",
     },
     // 编辑器（正文面板）；面包屑/顶部导航自带背景，拍平后跟随编辑器底色
@@ -61,13 +61,23 @@ export const SURFACE_SELECTORS: Record<PanelSurface, SurfaceSpec> = {
             '[data-type="outline"], .layout__panel[data-type="outline"], .layout-tab[data-type="outline"], .sy__outline, #outline',
         flatten: ".b3-list--background",
     },
+    // / 等输入提示菜单；单独上色，内部列表拍平，覆盖 other 对列表的透明样式
+    hint: {
+        paint: ".protyle-hint",
+        flatten: ".b3-list--background",
+    },
+    // 窄窗口或取消固定后弹出的浮动停靠面板；容器统一上色，内部文档树 / 大纲背景拍平。
+    floating: {
+        paint: ".layout--float, .layout--float.layout__dockl, .layout--float.layout__dockr, .layout--float.layout__dockb",
+        flatten: '.layout__panel, .layout-tab-container, .layout-tab, [data-type="wnd"], .b3-panel, .b3-list--background, .layout__panel[data-type="file"], .layout-tab[data-type="file"], [data-type="file"], .sy__file, #file, .layout__panel[data-type="outline"], .layout-tab[data-type="outline"], [data-type="outline"], .sy__outline, #outline, .layout-tab-bar, .b3-tab-bar',
+    },
 };
 
 /**
  * 规则生成顺序：后生成的优先（同一元素命中多个结构时，以更具体的结构为准）。
  * 例如 `.layout__panel[data-type="file"]` 同时命中 other 与 docTree，由 docTree 生效。
  */
-const SURFACE_PRIORITY: PanelSurface[] = ["other", "sidebar", "editor", "chrome", "outline", "docTree", "code"];
+const SURFACE_PRIORITY: PanelSurface[] = ["other", "sidebar", "editor", "chrome", "outline", "docTree", "code", "hint", "floating"];
 
 const CSS = `
 #we-bg {
@@ -269,8 +279,6 @@ export class BgRenderer {
     /** 画面 + 遮罩 */
     applyLook(cfg: CommonConfig): void {
         if (!this.layer || !this.mask) return;
-        this.lastCfg = cfg;
-
         const filters: string[] = [];
         if (cfg.brightness !== 1) filters.push(`brightness(${cfg.brightness})`);
         if (cfg.saturate !== 1) filters.push(`saturate(${cfg.saturate})`);
@@ -304,17 +312,23 @@ export class BgRenderer {
 
     /** 界面透明：面板背景 / 整体透明 */
     applyUI(cfg: CommonConfig): void {
-        this.restoreUI();
         if (cfg.uiMode === "panels") {
-            if (this.panelStyleEl) this.panelStyleEl.textContent = buildPanelCss(cfg, readThemeBase());
+            this.lastCfg = cfg;
+            document.body.style.removeProperty("opacity");
+            const css = buildPanelCss(cfg, readThemeBase());
+            if (this.panelStyleEl && this.panelStyleEl.textContent !== css) this.panelStyleEl.textContent = css;
             document.documentElement.classList.add("we-bg-panels");
-        } else if (cfg.uiMode === "opacity") {
+            return;
+        }
+        this.restoreUI();
+        if (cfg.uiMode === "opacity") {
             document.body.style.opacity = String(1 - 0.5 * cfg.uiStrength);
         }
     }
 
     /** 清除本插件对全局样式的改动 */
     restoreUI(): void {
+        this.lastCfg = null;
         document.documentElement.classList.remove("we-bg-panels");
         document.body.style.removeProperty("opacity");
         if (this.panelStyleEl) this.panelStyleEl.textContent = "";
@@ -412,7 +426,9 @@ export function buildPanelCss(cfg: CommonConfig, themeBase = ""): string {
         const spec = SURFACE_SELECTORS[surface];
         const bg: PanelBg | undefined = cfg.panels?.[surface];
         if (!bg) continue;
-        const alpha = clamp(bg.alpha * cfg.uiStrength, 0, 1);
+        // 浮在正文上方的菜单 / 面板独立控制不透明度，避免整体强度降低后正文穿透。
+        const overlay = surface === "hint" || surface === "floating";
+        const alpha = clamp(bg.alpha * (overlay ? 1 : cfg.uiStrength), 0, 1);
         const declarations =
             alpha <= 0
                 ? "background-color: transparent !important"
@@ -423,19 +439,32 @@ export function buildPanelCss(cfg: CommonConfig, themeBase = ""): string {
                         `background-color: color-mix(in srgb, var(--b3-theme-background) ${Math.round(alpha * 100)}%, transparent) !important`
                       : `background-color: color-mix(in srgb, var(--b3-theme-background) ${Math.round(alpha * 100)}%, transparent) !important`
                   : `background-color: ${hexToRgba(bg.color, alpha)} !important`;
-        rules.push(`html.we-bg-panels ${spec.paint} { ${declarations} }`);
+        // backdrop-filter 只模糊后面的画面，不影响文字；0 时显式关闭主题自带的模糊。
+        const blurValue = surface === "hint" ? cfg.hintBlur : cfg.floatingBlur;
+        const blur = clamp(Number.isFinite(blurValue) ? blurValue : 0, 0, 40);
+        const filter = blur > 0 ? `blur(${blur}px)` : "none";
+        const backdrop = overlay
+            ? `; backdrop-filter: ${filter} !important; -webkit-backdrop-filter: ${filter} !important`
+            : "";
+        rules.push(`${prefixSelectors(spec.paint, "html.we-bg-panels")} { ${declarations}${backdrop} }`);
         // 拍平规则必须始终输出：即便本结构透明，内部自带背景的元素也不能残留
         if (spec.flatten) {
-            rules.push(`html.we-bg-panels ${scopeDescendants(spec.paint, spec.flatten)} { background-color: transparent !important; }`);
+            const flattened = prefixSelectors(scopeDescendants(spec.paint, spec.flatten), "html.we-bg-panels");
+            rules.push(`${flattened} { background-color: transparent !important; }`);
         }
         // 自定义颜色可为深色模式单独配色（跟随主题色时自动适配，无需此规则）
         if (!bg.useTheme && alpha > 0 && bg.colorDark && bg.colorDark.toLowerCase() !== bg.color.toLowerCase()) {
             rules.push(
-                `html[data-theme-mode="dark"].we-bg-panels ${spec.paint} { background-color: ${hexToRgba(bg.colorDark, alpha)} !important; }`
+                `${prefixSelectors(spec.paint, 'html[data-theme-mode="dark"].we-bg-panels')} { background-color: ${hexToRgba(bg.colorDark, alpha)} !important; }`
             );
         }
     }
     return rules.join("\n");
+}
+
+/** 逗号分隔的每个选择器都必须带上模式作用域，保证各结构的级联优先级一致。 */
+function prefixSelectors(selectors: string, prefix: string): string {
+    return selectors.split(",").map((selector) => `${prefix} ${selector.trim()}`).join(", ");
 }
 
 /** 把「内部置透明」限定在该结构自身的范围内，避免误伤其它结构 */

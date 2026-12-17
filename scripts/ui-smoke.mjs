@@ -90,6 +90,16 @@ try {
     const click = (i) => swatches[i].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     const panelCss = () => document.querySelector("#we-bg-panels-style")?.textContent ?? "";
     const codeRule = () => /\.code-block[^{]*\{[^}]*\}/.exec(panelCss())?.[0] ?? "";
+    const hintRule = () => /html\.we-bg-panels \.protyle-hint \{[^}]*\}/.exec(panelCss())?.[0] ?? "";
+    const surfaceRow = (root, key) =>
+        [...root.querySelectorAll(".we-surface-row")].find((r) => r.querySelector(".we-slabel")?.textContent === key);
+    const surfaceSlider = (root, key) => surfaceRow(root, key)?.querySelector('input[type="range"]');
+    const hintRow = surfaceRow(document.querySelector(".we-settings"), "sfHint");
+    assert(!!hintRow, "input suggestion background controls are available in settings");
+    assert(hintRow.querySelector('input[type="range"]').value === "1", "input suggestion opacity defaults to 100%");
+    assert(hintRule().includes("100%"), "input suggestions are opaque on startup");
+    assert(surfaceSlider(document.querySelector(".we-settings"), "sfHintBlur").value === "12", "input suggestion blur controls default to 12px");
+    assert(surfaceSlider(document.querySelector(".we-settings"), "sfFloating").value === "0.9", "floating panel opacity controls default to 90%");
 
     click(2); // 深色 #1f2430
     assert(/rgba\(31, 36, 48, 0\.\d+\)/.test(codeRule()), `picking a swatch paints the code block (${codeRule().trim()})`);
@@ -114,6 +124,89 @@ try {
     hit("sfPresetClear");
     assert(/background-color: transparent/.test(cardRule()), "All transparent turns every surface transparent again");
     assert(preset("sfPresetClear").classList.contains("we-preset-on"), "highlight returns to All transparent");
+    assert(hintRule().includes("100%"), "background presets keep the suggestion menu readable");
+
+    // 使用真实设置事件和提示菜单 / 列表 DOM 验证级联，防止通用列表背景重新把菜单置透明。
+    const menu = document.createElement("div");
+    menu.className = "protyle-hint b3-list--background";
+    menu.innerHTML = '<ul class="b3-list--background"><li class="b3-list-item">Heading</li></ul>';
+    document.body.append(menu);
+    const currentHintRow = surfaceRow(document.querySelector(".we-settings"), "sfHint");
+    const hintColor = currentHintRow.querySelector('input[type="color"]');
+    hintColor.value = "#112233";
+    hintColor.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    const hintAlpha = currentHintRow.querySelector('input[type="range"]');
+    hintAlpha.value = "0.75";
+    hintAlpha.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    assert(getComputedStyle(menu).backgroundColor === "rgba(17, 34, 51, 0.75)", "suggestion control immediately paints the menu despite generic list transparency");
+    assert(getComputedStyle(menu.firstElementChild).backgroundColor === "rgba(0, 0, 0, 0)", "nested suggestion lists stay transparent to avoid stacked backgrounds");
+    assert(/background-color: transparent/.test(cardRule()), "changing suggestion background leaves the editor containers transparent");
+    const changeSlider = (root, key, value) => {
+        const slider = surfaceSlider(root, key);
+        slider.value = String(value);
+        slider.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    };
+    const currentSettings = () => document.querySelector(".we-settings");
+    changeSlider(currentSettings(), "sfHintBlur", 18);
+    assert(getComputedStyle(menu).getPropertyValue("backdrop-filter") === "blur(18px)", "suggestion blur applies immediately behind the menu");
+    assert(!getComputedStyle(menu).filter || getComputedStyle(menu).filter === "none", "suggestion foreground text remains sharp");
+    changeSlider(currentSettings(), "sfHintBlur", 0);
+    assert(getComputedStyle(menu).getPropertyValue("backdrop-filter") === "none", "zero turns suggestion blur off");
+    changeSlider(currentSettings(), "sfHintBlur", 18);
+    hit("sfPresetGlass");
+    assert(getComputedStyle(menu).backgroundColor === "rgba(17, 34, 51, 0.75)", "soft glass preset preserves custom suggestion colors and opacity");
+    assert(getComputedStyle(menu).getPropertyValue("backdrop-filter") === "blur(18px)", "background presets preserve suggestion blur");
+    menu.remove();
+
+    // 左 / 右 / 下浮动面板覆盖各自结构的背景；取消浮动后恢复原设置。
+    const floating = document.createElement("div");
+    floating.className = "layout--float layout__dockl";
+    floating.innerHTML = '<div data-type="wnd"><div class="layout__panel" data-type="file" id="file"><ul class="b3-list--background"><li class="b3-list-item b3-list-item--focus">Document</li></ul></div><div class="layout__panel" data-type="outline" id="outline"><ul class="b3-list--background"><li class="b3-list-item">Heading</li></ul></div></div>';
+    document.body.append(floating);
+    const floatColor = surfaceRow(currentSettings(), "sfFloating").querySelector('input[type="color"]');
+    floatColor.value = "#223344";
+    floatColor.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    changeSlider(currentSettings(), "sfFloating", 0.85);
+    changeSlider(currentSettings(), "sfFloatingBlur", 22);
+    const strengthSlider = [...currentSettings().querySelectorAll(".we-srow")]
+        .find((r) => r.querySelector(".we-slabel")?.textContent === "stUIStrength")
+        .querySelector('input[type="range"]');
+    strengthSlider.value = "0";
+    strengthSlider.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    for (const dock of ["layout__dockl", "layout__dockr", "layout__dockb"]) {
+        floating.className = `layout--float ${dock}`;
+        assert(getComputedStyle(floating).backgroundColor === "rgba(34, 51, 68, 0.85)", `${dock} floating opacity overrides panel strength`);
+        assert(getComputedStyle(floating).getPropertyValue("backdrop-filter") === "blur(22px)", `${dock} floating backdrop uses its independent blur`);
+    }
+    floating.className = "layout--float layout__dockl";
+    hit("sfPresetGlass");
+    assert(getComputedStyle(floating).backgroundColor === "rgba(34, 51, 68, 0.85)" && getComputedStyle(floating).getPropertyValue("backdrop-filter") === "blur(22px)", "background presets preserve floating opacity and blur");
+    assert([...floating.querySelectorAll("[data-type], .b3-list--background")].every((node) => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)"), "floating document tree and outline backgrounds are flattened to avoid stacked colors");
+    changeSlider(currentSettings(), "sfFloatingBlur", 0);
+    assert(getComputedStyle(floating).getPropertyValue("backdrop-filter") === "none", "zero disables floating backdrop blur");
+    changeSlider(currentSettings(), "sfFloatingBlur", 22);
+
+    const setSurfaceColors = (key, light, dark) => {
+        const colors = surfaceRow(currentSettings(), key).querySelectorAll('input[type="color"]');
+        for (const [i, value] of [light, dark].entries()) {
+            colors[i].value = value;
+            colors[i].dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+        }
+    };
+    setSurfaceColors("sfFloating", "#223344", "#223344");
+    setSurfaceColors("sfSidebar", "#445566", "#556677");
+    setSurfaceColors("sfDocTree", "#667788", "#99aabb");
+    changeSlider(currentSettings(), "sfSidebar", 0.4);
+    floating.classList.remove("layout--float");
+    assert(getComputedStyle(floating).backgroundColor === "rgba(68, 85, 102, 0.4)", "pinned sidebar returns to its original surface background");
+    assert(!getComputedStyle(floating).getPropertyValue("backdrop-filter") || getComputedStyle(floating).getPropertyValue("backdrop-filter") === "none", "pinned sidebar no longer receives floating blur");
+    floating.classList.add("layout--float");
+    document.documentElement.setAttribute("data-theme-mode", "dark");
+    changeSlider(currentSettings(), "sfFloatingBlur", 22);
+    assert(getComputedStyle(floating).backgroundColor === "rgba(34, 51, 68, 0.85)", "floating background overrides a sidebar's custom dark color");
+    assert(getComputedStyle(floating.querySelector("#file")).backgroundColor === "rgba(0, 0, 0, 0)", "floating tree stays flattened even with a custom dark background and an ID selector");
+    document.documentElement.removeAttribute("data-theme-mode");
+    floating.remove();
 
     plugin.openQuickPanel();
     assert(document.querySelector(".we-quick"), "quick panel rendered");
@@ -129,6 +222,15 @@ try {
     renderer.applyLook(state.common);
     renderer.applyUI(state.common);
     assert(document.querySelector("#we-bg img"), "image wallpaper rendered");
+    const styleNode = document.querySelector("#we-bg-panels-style");
+    const cssNode = styleNode.firstChild;
+    renderer.applyUI({ ...state.common, brightness: 0.8 });
+    assert(cssNode && cssNode === styleNode.firstChild, "brightness changes reuse the panel stylesheet");
+    renderer.restoreUI();
+    document.documentElement.setAttribute("data-dark-theme", "test");
+    await Promise.resolve();
+    assert(!panelCss() && !document.documentElement.classList.contains("we-bg-panels"), "theme changes respect disabled panel styles");
+    renderer.applyUI(state.common);
     renderer.show({ key: "k2", title: "web", kind: "web", url: "http://x/index.html", previewUrl: "", fallback: false }, state.common);
     assert(document.querySelector("#we-bg iframe"), "web wallpaper rendered");
 
@@ -410,7 +512,35 @@ try {
         "source switch is persisted"
     );
 
+    // 13) 旧配置补齐菜单设置；用户调节后保存并重启，继续使用调好的背景。
     await closePlugin();
+    seed("object");
+    p1 = await freshPlugin();
+    const suggestionUi = openSettings(p1);
+    const suggestionRow = surfaceRow(suggestionUi.root, "sfHint");
+    const suggestionAlpha = suggestionRow.querySelector('input[type="range"]');
+    assert(suggestionAlpha.value === "1", "legacy storage gains an opaque suggestion menu");
+    suggestionAlpha.value = "0.8";
+    suggestionAlpha.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    assert(surfaceSlider(suggestionUi.root, "sfHintBlur").value === "12" && surfaceSlider(suggestionUi.root, "sfFloatingBlur").value === "12", "legacy storage gains independent blur defaults");
+    changeSlider(suggestionUi.root, "sfHintBlur", 13);
+    changeSlider(suggestionUi.root, "sfFloating", 0.7);
+    changeSlider(suggestionUi.root, "sfFloatingBlur", 24);
+    await sleep(700);
+    assert(stub.files["local.json"].panels.hint.alpha === 0.8, "suggestion opacity is persisted");
+    assert(stub.files["local.json"].hintBlur === 13 && stub.files["local.json"].floatingBlur === 24 && stub.files["local.json"].panels.floating.alpha === 0.7, "both backdrop blur controls and floating opacity are persisted");
+    await closePlugin();
+    p1 = await freshPlugin();
+    assert(surfaceRow(openSettings(p1).root, "sfHint").querySelector('input[type="range"]').value === "0.8", "saved suggestion opacity is restored after restart");
+    assert(hintRule().includes("80%"), "restarted menu uses its saved opacity independently of panel strength");
+    const restoredUi = [...document.querySelectorAll(".we-settings")].pop();
+    assert(surfaceSlider(restoredUi, "sfHintBlur").value === "13" && surfaceSlider(restoredUi, "sfFloatingBlur").value === "24" && surfaceSlider(restoredUi, "sfFloating").value === "0.7", "independent backdrop settings are restored after restart");
+    assert(hintRule().includes("backdrop-filter: blur(13px)") && /html\.we-bg-panels \.layout--float[^{]*\{[^}]*70%[^}]*blur\(24px\)/.test(panelCss()), "restarted overlays use saved blur and opacity");
+    p1.renderer.applyUI({ ...stub.files["local.json"], uiMode: "off" });
+    assert(!document.documentElement.classList.contains("we-bg-panels") && panelCss() === "", "turning panel mode off removes all overlay background and blur rules");
+
+    await closePlugin();
+    assert(!document.querySelector("#we-bg-panels-style"), "unloading removes suggestion background overrides");
 } catch (err) {
     failed = true;
     console.error("FAIL: exception thrown\n", err);

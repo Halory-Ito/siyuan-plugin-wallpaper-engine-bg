@@ -7,7 +7,8 @@ const DEVICE_PREFIX = "device-";
 
 /**
  * 各结构默认背景。当前默认值取自实际使用中调好的配置：
- * 全部结构默认完全透明（露出壁纸），编辑器预置自定义色（深色模式用紫色）但透明度为 0，
+ * 主界面结构默认完全透明（露出壁纸），输入提示菜单与浮动面板默认保留背景以保证可读性。
+ * 编辑器预置自定义色（深色模式用紫色）但透明度为 0，
  * 需要着色时把对应透明度拉高即可。
  */
 export const defaultPanels = (): Record<PanelSurface, PanelBg> => ({
@@ -17,6 +18,8 @@ export const defaultPanels = (): Record<PanelSurface, PanelBg> => ({
     code: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 0 },
     sidebar: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 0 },
     chrome: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 0 },
+    hint: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 1 },
+    floating: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 0.9 },
     other: { useTheme: true, color: "#1f2430", colorDark: "#1f2430", alpha: 0 },
 });
 
@@ -37,6 +40,8 @@ export const defaultCommon = (): CommonConfig => ({
     saturate: 2,
     uiMode: "panels",
     uiStrength: 0.4,
+    hintBlur: 12,
+    floatingBlur: 12,
     panels: defaultPanels(),
     muted: true,
     volume: 0,
@@ -104,6 +109,8 @@ function setDiag(domain: "common" | "device", text: string): void {
 /** 合并旧配置并做版本迁移（旧版的 glass 模式迁移为 panels） */
 export function normalizeCommon(raw: any): CommonConfig {
     const merged: CommonConfig = { ...defaultCommon(), ...raw };
+    merged.hintBlur = Number.isFinite(raw?.hintBlur) ? Math.max(0, Math.min(40, raw.hintBlur)) : 12;
+    merged.floatingBlur = Number.isFinite(raw?.floatingBlur) ? Math.max(0, Math.min(40, raw.floatingBlur)) : 12;
     const defaults = defaultPanels();
     const rawPanels = (raw?.panels ?? {}) as Partial<Record<PanelSurface, Partial<PanelBg>>>;
     merged.panels = {} as Record<PanelSurface, PanelBg>;

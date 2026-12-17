@@ -47,10 +47,11 @@ interface Ctx {
     rerender: () => void;
 }
 
+/** 背景预设作用于主界面结构；输入提示菜单和浮动面板独立调节，避免预设将它们置透明。 */
 const SURFACE_ORDER: PanelSurface[] = ["editor", "docTree", "outline", "code", "sidebar", "chrome", "other"];
 
 /** 代码块单独成区（调色板直选），不再出现在通用结构列表里，避免同一配置出现两组控件 */
-const SURFACE_LIST: PanelSurface[] = SURFACE_ORDER.filter((s) => s !== "code");
+const SURFACE_LIST: PanelSurface[] = [...SURFACE_ORDER.filter((s) => s !== "code"), "hint", "floating"];
 
 /** 选中色块时若当前完全透明，自动提升到的不透明度，避免「点了没反应」 */
 const CODE_PICK_ALPHA = 0.85;
@@ -62,6 +63,8 @@ const SURFACE_KEY: Record<PanelSurface, string> = {
     code: "sfCode",
     sidebar: "sfSidebar",
     chrome: "sfChrome",
+    hint: "sfHint",
+    floating: "sfFloating",
     other: "sfOther",
 };
 
@@ -380,6 +383,7 @@ function buildUiPane(ctx: Ctx): HTMLElement {
     const surfaces = el("div", { class: "we-surface-list" });
     for (const surface of SURFACE_LIST) {
         surfaces.append(buildSurfaceRow(surface, host));
+        if (surface === "hint" || surface === "floating") surfaces.append(buildOverlayBlurRow(surface, host));
     }
     return pane(
         sec(
@@ -586,8 +590,31 @@ function buildSurfaceRow(surface: PanelSurface, host: Host): HTMLElement {
     return el(
         "div",
         { class: "we-surface-row" },
-        el("div", { class: "we-slabel" }, t(SURFACE_KEY[surface])),
+        el("div", { class: "we-slabel", ...(surface === "hint" || surface === "floating" ? { title: t(surface === "hint" ? "sfHintTip" : "sfFloatingTip") } : {}) }, t(SURFACE_KEY[surface])),
         el("div", { class: "we-sctl" }, select, colorInput, colorDarkInput, alpha)
+    );
+}
+
+function buildOverlayBlurRow(surface: "hint" | "floating", host: Host): HTMLElement {
+    const field = surface === "hint" ? "hintBlur" : "floatingBlur";
+    const labelKey = surface === "hint" ? "sfHintBlur" : "sfFloatingBlur";
+    const blur = rangeEl({
+        min: 0,
+        max: 40,
+        step: 1,
+        value: state.common[field],
+        format: fmtPx,
+        onInput: (v) => {
+            state.common[field] = v;
+            host.applyLook();
+        },
+    });
+    blur.querySelector("input")?.setAttribute("aria-label", t(labelKey));
+    return el(
+        "div",
+        { class: "we-surface-row" },
+        el("div", { class: "we-slabel", title: t(surface === "hint" ? "sfHintBlurTip" : "sfFloatingBlurTip") }, t(labelKey)),
+        el("div", { class: "we-sctl" }, blur)
     );
 }
 
